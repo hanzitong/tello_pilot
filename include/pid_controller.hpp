@@ -6,6 +6,12 @@
 ///
 /// Sign convention: error = current - goal (kept from the original code,
 /// the caller relies on this sign).
+/// MEMO: the usual textbook form is error = goal - current. With this sign,
+///       a positive kp gives an output with the SAME sign as (current - goal).
+///
+/// MEMO: everything is defined in this header (no .cpp file). Functions
+///       defined inside the class body are implicitly inline, so this header
+///       can be included from several .cpp files without link errors.
 class PIDController
 {
 public:
@@ -26,6 +32,9 @@ public:
 
     const double error = current - goal;
 
+    // [API] std::clamp(v, lo, hi)  (<algorithm>, C++17)
+    //   returns lo if v < lo, hi if v > hi, otherwise v.
+    //   lo must be <= hi (undefined behavior otherwise).
     integral_ = std::clamp(integral_ + error * dt, i_min_, i_max_);
 
     const double derivative = (error - prev_error_) / dt;

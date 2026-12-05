@@ -27,9 +27,22 @@ public:
     pid_x_(0.55, 0.0, 0.0),
     pid_y_(0.55, 0.0, 0.0)
   {
+    // [API] create_publisher<MsgT>(topic, qos)
+    //   qos given as an int = history depth (KEEP_LAST, RELIABLE, VOLATILE).
+    //   "pid_vel" has no leading '/', so it is resolved in the node namespace
+    //   (= "/pid_vel" when no namespace is set).
     publisher_ = create_publisher<geometry_msgs::msg::Twist>("pid_vel", 10);
+
+    // [API] tf2_ros::Buffer(clock)  stores received TFs (default cache: 10 s).
+    // [API] tf2_ros::TransformListener(buffer)  subscribes to /tf and /tf_static
+    //   and fills the buffer. It must stay alive (kept as a member), otherwise
+    //   the buffer stops receiving TFs.
     tf_buffer_ = std::make_unique<tf2_ros::Buffer>(get_clock());
     tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+
+    // [API] create_wall_timer(period, callback)
+    //   uses the wall (system) clock: ignores use_sim_time.
+    //   100ms is a std::chrono literal (needs `using namespace std::chrono_literals`).
     timer_ = create_wall_timer(100ms, std::bind(&PidVelPublisher::timerCallback, this));
   }
 
@@ -40,6 +53,15 @@ private:
 
     try {
       // target: marker frame, source: camera center frame
+      // [API] lookupTransform(target_frame, source_frame, time)
+      //   returns the transform that converts data expressed in source_frame
+      //   into target_frame. Equivalently, translation/rotation = pose of
+      //   source_frame (camera center) seen from target_frame (marker).
+      //   tf2::TimePointZero = "latest available", even if it is old.
+      //   Throws tf2::TransformException (LookupException,
+      //   ConnectivityException, ExtrapolationException, ...) on failure.
+      // MEMO: translation here is in [100 * pixel], not [m]
+      //       (see ar_detector_tf2.cpp and the launch file).
       auto t_tello = tf_buffer_->lookupTransform(
         "marker_23_frame", "camera_center_frame", tf2::TimePointZero);
 
@@ -55,6 +77,9 @@ private:
     }
 
     // NOTE: same as the original code: |v| > 0.8 becomes 0.5
+    // MEMO: this is not a normal clamp. Values in (0.5, 0.8] pass through,
+    //       but values above 0.8 drop to 0.5 (output is not monotonic).
+    //       A normal clamp would be std::clamp(v, -0.5, 0.5).
     if (pid_vel.linear.x > 0.8) {pid_vel.linear.x = 0.5;}
     if (pid_vel.linear.x < -0.8) {pid_vel.linear.x = -0.5;}
     if (pid_vel.linear.y > 0.8) {pid_vel.linear.y = 0.5;}
