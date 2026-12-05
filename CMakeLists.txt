@@ -11,88 +11,40 @@ find_package(OpenCV REQUIRED)
 find_package(cv_bridge REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
-find_package(visualization_msgs REQUIRED)
-find_package(image_transport REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
-find_package(tello_msgs)
-
 
 include_directories(include)
-include_directories(srv)
 
 
-add_executable(ar_detector
-  src/ar_detector_tf2.cpp
-)
+# ar_detector: detects the AR marker and broadcasts its TF
+add_executable(ar_detector src/ar_detector_tf2.cpp)
 ament_target_dependencies(ar_detector
-  rclcpp
-  OpenCV
-  cv_bridge
-  sensor_msgs
-  geometry_msgs
-  visualization_msgs
-  image_transport
-  tf2
-  tf2_ros
-  tf2_geometry_msgs
-)
-install(TARGETS ar_detector
-  DESTINATION lib/${PROJECT_NAME}
-)
+  rclcpp OpenCV cv_bridge sensor_msgs geometry_msgs tf2 tf2_ros tf2_geometry_msgs)
 
-
-add_executable(cmd_multiplexer
-  src/cmd_multiplexer.cpp
-)
-ament_target_dependencies(cmd_multiplexer
-  rclcpp
-  sensor_msgs
-  geometry_msgs
-  tf2
-  tf2_ros
-  tf2_geometry_msgs
-  tello_msgs
-)
-install(TARGETS cmd_multiplexer
-  DESTINATION lib/${PROJECT_NAME}
-)
-
-
-add_executable(pid_controller
-  src/pid_controller.cpp
-)
+# pid_controller: publishes /pid_vel toward the marker
+add_executable(pid_controller src/pid_controller.cpp)
 ament_target_dependencies(pid_controller
-  rclcpp
-  geometry_msgs
-  tf2
-  tf2_ros
-  tf2_geometry_msgs
-)
-install(TARGETS pid_controller
-  DESTINATION lib/${PROJECT_NAME}
-)
+  rclcpp geometry_msgs tf2 tf2_ros tf2_geometry_msgs)
 
+# cmd_multiplexer: selects /cmd_vel from joystick or /pid_vel
+add_executable(cmd_multiplexer src/cmd_multiplexer.cpp)
+ament_target_dependencies(cmd_multiplexer
+  rclcpp sensor_msgs geometry_msgs)
 
+install(TARGETS ar_detector pid_controller cmd_multiplexer
+  DESTINATION lib/${PROJECT_NAME})
 
-install(
-  DIRECTORY launch
-  DESTINATION share/${PROJECT_NAME}/launch
-)
+install(DIRECTORY launch
+  DESTINATION share/${PROJECT_NAME})
 
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
-  # the following line skips the linter which checks for copyrights
-  # comment the line when a copyright and license is added to all source files
   set(ament_cmake_copyright_FOUND TRUE)
-  # the following line skips cpplint (only works in a git repo)
-  # comment the line when this package is in a git repo and when
-  # a copyright and license is added to all source files
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif()
 
 ament_package()
-
